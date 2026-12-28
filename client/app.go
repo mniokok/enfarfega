@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"os"
+	"time"
 
 	"github.com/mniokok/enfarfega/client/internal/config"
 	"github.com/mniokok/enfarfega/server/onion"
@@ -10,11 +11,12 @@ import (
 
 // App is the Wails-bound application object.
 type App struct {
-	ctx context.Context
+	ctx    context.Context
+	status string // "disconnected" | "connected"
 }
 
 // NewApp creates the app.
-func NewApp() *App { return &App{} }
+func NewApp() *App { return &App{status: "disconnected"} }
 
 func (a *App) startup(ctx context.Context) { a.ctx = ctx }
 
@@ -26,41 +28,66 @@ func configPath() string {
 	return "config.json"
 }
 
-// Send sends the payload through the configured path and returns a status
-// message for the GUI.
-func (a *App) Send(payload string) (string, error) {
+// State is the GUI snapshot.
+type State struct {
+	Status   string   `json:"status"`
+	Entry    string   `json:"entry"`
+	Hops     []string `json:"hops"`
+	Settings []string `json:"settings"`
+	Message  string   `json:"message"`
+}
+
+// fixedSettings is the privacy posture: always on, never negotiable.
+// Users choose enfarfega because they want maximum privacy — there is
+// nothing to turn off and nothing to tune.
+var fixedSettings = []string{
+	"No logs by architecture",
+	"Cover traffic always on",
+	"SEV-SNP attestation required",
+	"Route rule: entry or exit is ours",
+	"Reproducible, verifiable images",
+	"Crypto payments — no accounts, no email",
+}
+
+// GetState returns the current GUI state.
+func (a *App) GetState() State {
+	st := State{Status: a.status, Settings: fixedSettings}
+	if cfg, err := config.Load(configPath()); err == nil && len(cfg.Path) > 0 {
+		st.Entry = cfg.Path[0].Address
+		for _, h := range cfg.Path {
+			st.Hops = append(st.Hops, h.Address)
+		}
+	}
+	return st
+}
+
+// Connect sends one payload through the configured path. Prototype
+// semantics: the circuit is exercised for real (CREATE + DH per hop);
+// a persistent tunnel comes with M3.
+func (a *App) Connect() (State, error) {
 	cfg, err := config.Load(configPath())
 	if err != nil {
-		return "", err
+		a.status = "disconnected"
+		return a.GetState(), err
 	}
 	hops, err := cfg.Hops()
 	if err != nil {
-		return "", err
+		a.status = "disconnected"
+		return a.GetState(), err
 	}
 	entry := cfg.Path[0].Address
-	if err := onion.SendClientPayload(entry, []byte(payload), hops, cfg.APIKey); err != nil {
-		return "", err
+	payload := []byte("enfarfega connect " + time.Now().UTC().Format(time.RFC3339))
+	if err := onion.SendClientPayload(entry, payload, hops, cfg.APIKey); err != nil {
+		a.status = "disconnected"
+		return a.GetState(), err
 	}
-	return "sent through " + entry, nil
+	a.status = "connected"
+	return a.GetState(), nil
 }
 
-// Status reports the configured entry hop (no traffic revealed).
-func (a *App) Status() (string, error) {
-	cfg, err := config.Load(configPath())
-	if err != nil {
-		return "", err
-	}
-	return "entry: " + cfg.Path[0].Address + ", hops: " + itoa(len(cfg.Path)), nil
-}
-
-func itoa(n int) string {
-	if n == 0 {
-		return "0"
-	}
-	var b []byte
-	for n > 0 {
-		b = append([]byte{byte('0' + n%10)}, b...)
-		n /= 10
-	}
-	return string(b)
+// Disconnect resets the status. Prototype: no persistent tunnel yet, so
+// disconnecting only resets the indicator.
+func (a *App) Disconnect() State {
+	a.status = "disconnected"
+	return a.GetState()
 }
