@@ -172,6 +172,28 @@ func TestSelectPathWeightBias(t *testing.T) {
 	}
 }
 
+func TestAttested(t *testing.T) {
+	nodes := testNodes()
+	// Verify function that attests only the first two nodes.
+	attested := map[string]bool{
+		nodes[0].Address: true,
+		nodes[1].Address: true,
+	}
+	got := Attested(nodes, func(addr string) bool { return attested[addr] })
+	if len(got) != 2 {
+		t.Fatalf("Attested returned %d nodes, want 2", len(got))
+	}
+	for _, n := range got {
+		if !attested[n.Address] {
+			t.Fatalf("unattested node %s included", n.Address)
+		}
+	}
+	// nil verify -> empty result.
+	if got := Attested(nodes, nil); len(got) != 0 {
+		t.Fatalf("nil verify returned %d nodes, want 0", len(got))
+	}
+}
+
 func TestEpochRotationChangesSignature(t *testing.T) {
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
 	nodes := testNodes()

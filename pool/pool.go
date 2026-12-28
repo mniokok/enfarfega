@@ -206,5 +206,20 @@ func removeAt(cands []cand, i int) []cand {
 	return out
 }
 
+// Attested returns the subset of nodes for which verify(address) is true. The
+// caller supplies the attestation check (for example verifying an
+// attest.Report against the expected measurement), so the pool package stays
+// decoupled from the attestation implementation. Path selection should run on
+// the attested subset so every hop is attested (the per-hop attestation goal).
+func Attested(nodes []Node, verify func(address string) bool) []Node {
+	var out []Node
+	for _, n := range nodes {
+		if verify != nil && verify(n.Address) {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
 // Ensure rng interface is satisfied by *rand.Rand and crypto readers.
 var _ io.Reader = (*rand.Rand)(nil)
