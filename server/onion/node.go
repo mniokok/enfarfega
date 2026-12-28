@@ -37,6 +37,9 @@ func RunNodeWithListener(ctx context.Context, l net.Listener, cfg NodeConfig) er
 	if err != nil {
 		return errors.New("onion: invalid DH private key")
 	}
+	if cfg.Logger != nil {
+		cfg.Logger.Printf("enfarfega: node listening on %s (next: %q, cover: %s)", l.Addr(), cfg.NextAddr, cfg.CoverEvery)
+	}
 	go func() {
 		<-ctx.Done()
 		l.Close()
