@@ -5,50 +5,83 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>enfarfega — the first Catalan VPN</title>
 <style>
-  body{font-family:ui-monospace,monospace;max-width:720px;margin:2rem auto;padding:0 1rem;background:#111;color:#ddd;line-height:1.5}
-  h1{font-size:1.6rem;color:#fff;margin-bottom:0.2rem}
-  .tagline{color:#7cc;font-size:1.05rem;margin-bottom:1.2rem}
-  h2{font-size:1.1rem;margin-top:1.5rem}
-  a{color:#7cc}
-  .meta{color:#888;font-size:0.85rem;border-top:1px solid #333;margin-top:2rem;padding-top:1rem}
+  /* Same palette as the client: crema catalana (cream + custard), lotus
+     cream (caramel), donut glaze (soft tan). Sweet and warm, never candy. */
+  :root{
+    --bg:#fbf6ee;
+    --card:#fffdf8;
+    --ink:#4a3520;
+    --ink-soft:#9a8266;
+    --line:#ecdcc5;
+    --custard:#e8b54d;
+    --custard-soft:#f7e7c4;
+    --lotus:#b07a3e;
+    --shadow:0 12px 32px rgba(122,84,42,.10);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+       background:var(--bg);color:var(--ink);line-height:1.6;
+       display:flex;justify-content:center;padding:2.5rem 1.2rem}
+  .wrap{width:100%;max-width:640px}
+  header{margin-bottom:1.6rem}
+  h1{font-size:1.7rem;font-weight:700;letter-spacing:-.01em}
+  .tagline{color:var(--lotus);font-size:.95rem;font-weight:600;margin-top:.15rem}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;
+        box-shadow:var(--shadow);padding:1.5rem 1.6rem;margin-bottom:1.1rem}
+  .card p{font-size:.92rem;margin-bottom:.7rem}
+  .card p:last-child{margin-bottom:0}
+  h2{font-size:.75rem;font-weight:600;text-transform:uppercase;letter-spacing:.09em;
+     color:var(--ink-soft);margin-bottom:.8rem}
+  .soft{color:var(--ink-soft);font-size:.85rem}
+  a{color:var(--lotus)}
+  img{width:100%;max-width:430px;border:1px solid var(--line);border-radius:14px;
+      display:block;margin-top:.9rem;box-shadow:var(--shadow)}
+  .meta{margin-top:1.6rem;text-align:center;color:var(--ink-soft);font-size:.75rem}
 </style>
 </head>
 <body>
-<h1>enfarfega</h1>
-<p class="tagline">The first Catalan VPN. We overload the path so nothing stands out.</p>
+<div class="wrap">
+  <header>
+    <h1>enfarfega</h1>
+    <p class="tagline">The first Catalan VPN. We overload the path so nothing stands out.</p>
+  </header>
 
-<p><em>enfarfegar</em> (cat.): to fill or load too much — with food, ornaments,
-subordinate elements. That is what this VPN does to your traffic: every path is
-overloaded with attested nodes until your connection is just one of many.</p>
+  <div class="card">
+    <p><em>enfarfegar</em> (cat.): to fill or load too much — with food, ornaments,
+    subordinate elements. That is what this VPN does to your traffic: every path is
+    overloaded with attested nodes until your connection is just one of many.</p>
+    <p>No logs by architecture. SEV-SNP attested nodes. Reproducible images you can
+    verify yourself. Distributed pool of our own nodes plus volunteer nodes; at
+    least one of our own nodes per connection, breaking end-to-end correlation.</p>
+  </div>
 
-<p>No logs by architecture. SEV-SNP attested nodes. Reproducible images you can
-verify yourself. Distributed pool of our own nodes plus volunteer nodes; at
-least one of our own nodes per connection, breaking end-to-end correlation.</p>
+  <div class="card">
+    <h2>Status</h2>
+    <p><strong>Working MVP.</strong> The monorepo below is the current source: a real
+    bidirectional VPN tunnel (persistent 3-hop circuit bridged to a local TUN,
+    verified end-to-end), GUI client (Wails) + CLI driving it, signed node pool with
+    client-side path selection, SEV-SNP-compatible attestation (mock signature until
+    SEV hardware), Monero payments with circuit gating, and constant-rate broadcast
+    cover traffic. Plus a super-minimal VM image (kernel + initramfs + node, no disk)
+    verified end-to-end under qemu/KVM.</p>
+  </div>
 
-<p><strong>Status:</strong> working MVP. The monorepo below is the current
-source: a real bidirectional VPN tunnel (persistent 3-hop circuit bridged to
-a local TUN, verified end-to-end), GUI client (Wails) + CLI driving it,
-signed node pool with client-side path selection, SEV-SNP-compatible
-attestation (mock signature until SEV hardware), Monero payments with circuit
-gating, and constant-rate broadcast cover traffic. Plus a super-minimal VM
-image (kernel + initramfs + node, no disk) verified end-to-end under
-qemu/KVM.</p>
+  <div class="card">
+    <h2>The client</h2>
+    <p>One button. The route and the privacy posture are not settings: the client
+    picks the path, and the settings are always on. This is the real GUI, connected
+    through a 3-hop circuit:</p>
+    <img src="client-connected.png" alt="enfarfega client connected through a 3-hop circuit">
+  </div>
 
-<h2>The client</h2>
-<p>One button. The route and the privacy posture are not settings: the client
-picks the path, and the settings are always on. This is the real GUI,
-connected through a 3-hop circuit:</p>
-<img src="client-connected.png" alt="enfarfega client connected through a 3-hop circuit"
-     style="width:100%;max-width:720px;border:1px solid #333;border-radius:6px;display:block">
+  <div class="card">
+    <h2>Download</h2>
+    <p><a href="enfarfega.tar.gz">enfarfega.tar.gz</a> — full monorepo (docs, server,
+    client GUI+CLI, web)</p>
+  </div>
 
-<h2>Download</h2>
-<ul>
-  <li><a href="enfarfega.tar.gz">enfarfega.tar.gz</a> — full monorepo (docs, server, client GUI+CLI, web)</li>
-</ul>
-
-<div class="meta">
-  AGPL-3.0 · developed with AI assistance (Qwen4-35B-A3B) ·
-  self-hosted: clearnet + Tor onion mirror
+  <div class="meta">AGPL-3.0 · developed with AI assistance (Qwen4-35B-A3B) ·
+  self-hosted: clearnet + Tor onion mirror</div>
 </div>
 </body>
 </html>

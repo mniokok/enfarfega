@@ -4,54 +4,95 @@
 <meta charset="utf-8">
 <title>enfarfega</title>
 <style>
-  :root{--bg:#111;--fg:#ddd;--dim:#888;--acc:#4fd1a5;--line:#2a2a2a}
-  *{box-sizing:border-box}
-  body{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--bg);color:var(--fg);
-       margin:0;display:flex;justify-content:center;min-height:100vh}
-  .wrap{width:100%;max-width:560px;padding:2rem 1.2rem}
-  h1{font-size:1.5rem;margin:0;color:#fff;letter-spacing:.02em}
-  .tagline{color:var(--acc);font-size:.85rem;margin:.2rem 0 2rem}
-  .conn{display:flex;flex-direction:column;align-items:center;margin:1.5rem 0 2rem}
-  #connectBtn{width:180px;height:180px;border-radius:50%;border:3px solid var(--acc);
-    background:transparent;color:var(--acc);font-family:inherit;font-size:1.05rem;font-weight:bold;
-    cursor:pointer;letter-spacing:.06em;transition:all .15s}
-  #connectBtn:hover{background:rgba(79,209,165,.08)}
-  #connectBtn.on{border-color:var(--acc);color:#fff;background:rgba(79,209,165,.15)}
-  #connectBtn.busy{opacity:.5;cursor:wait}
-  #state{margin-top:1rem;font-size:.9rem;color:var(--dim)}
-  #state.ok{color:var(--acc)}
-  #msg{margin-top:.4rem;font-size:.8rem;color:var(--dim);min-height:1em;text-align:center}
-  h2{font-size:.8rem;text-transform:uppercase;letter-spacing:.1em;color:var(--dim);
-     border-bottom:1px solid var(--line);padding-bottom:.4rem;margin:2rem 0 .8rem}
-  .hops{list-style:none;margin:0;padding:0}
-  .hops li{padding:.35rem 0;border-bottom:1px solid var(--line);font-size:.85rem;display:flex;justify-content:space-between}
-  .hops .role{color:var(--dim)}
-  .settings{list-style:none;margin:0;padding:0}
-  .settings li{padding:.3rem 0;font-size:.85rem}
-  .settings li::before{content:"✓ ";color:var(--acc)}
-  .note{font-size:.75rem;color:var(--dim);margin-top:.6rem}
-  .meta{margin-top:2.5rem;padding-top:1rem;border-top:1px solid var(--line);
-        color:#666;font-size:.75rem}
+  /* Palette: crema catalana (cream + custard), lotus cream (caramel),
+     donut glaze (soft tan). Sweet and warm — never candy-neon. */
+  :root{
+    --bg:#fbf6ee;
+    --card:#fffdf8;
+    --ink:#4a3520;
+    --ink-soft:#9a8266;
+    --line:#ecdcc5;
+    --custard:#e8b54d;
+    --custard-soft:#f7e7c4;
+    --lotus:#b07a3e;
+    --shadow:0 12px 32px rgba(122,84,42,.10);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+       background:var(--bg);color:var(--ink);
+       display:flex;justify-content:center;align-items:flex-start;
+       padding:2.2rem 1.2rem}
+  .wrap{width:100%;max-width:430px}
+
+  header{display:flex;align-items:baseline;gap:.7rem;margin-bottom:1.4rem}
+  header h1{font-size:1.35rem;font-weight:700;letter-spacing:-.01em}
+  header .tagline{font-size:.8rem;color:var(--ink-soft)}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;
+        box-shadow:var(--shadow);padding:1.4rem 1.5rem;margin-bottom:1.1rem}
+  .card h2{font-size:.72rem;font-weight:600;text-transform:uppercase;
+           letter-spacing:.09em;color:var(--ink-soft);margin-bottom:.9rem}
+
+  /* Connection */
+  .conn{display:flex;flex-direction:column;align-items:center;padding:.6rem 0 .2rem}
+  #connectBtn{width:172px;height:172px;border-radius:50%;
+    border:3px solid var(--lotus);background:var(--card);color:var(--ink);
+    font-family:inherit;font-size:.95rem;font-weight:600;letter-spacing:.05em;
+    cursor:pointer;transition:all .18s ease}
+  #connectBtn:hover{background:var(--custard-soft)}
+  #connectBtn.on{background:var(--custard);border-color:var(--custard);
+    color:#5b431f;box-shadow:0 0 0 10px var(--custard-soft)}
+  #connectBtn.busy{opacity:.55;cursor:wait}
+  #state{margin-top:1rem;font-size:.9rem;font-weight:600;color:var(--ink-soft)}
+  #state.ok{color:var(--lotus)}
+  #msg{margin-top:.35rem;font-size:.78rem;color:var(--ink-soft);
+       min-height:1em;text-align:center;max-width:340px}
+
+  /* Route */
+  .hops{list-style:none}
+  .hops li{display:flex;justify-content:space-between;align-items:center;
+           padding:.55rem 0;border-bottom:1px solid var(--line);font-size:.85rem}
+  .hops li:last-child{border-bottom:none}
+  .hops .addr{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.8rem}
+  .hops .role{background:var(--custard-soft);color:var(--lotus);border-radius:999px;
+              padding:.14rem .65rem;font-size:.7rem;font-weight:600}
+  .note{font-size:.74rem;color:var(--ink-soft);margin-top:.8rem;line-height:1.45}
+
+  /* Privacy */
+  .settings{list-style:none}
+  .settings li{display:flex;align-items:center;gap:.6rem;padding:.42rem 0;font-size:.85rem}
+  .settings li::before{content:"✓";flex:none;width:1.15rem;height:1.15rem;border-radius:50%;
+    background:var(--custard-soft);color:var(--lotus);font-size:.7rem;font-weight:700;
+    display:flex;align-items:center;justify-content:center}
+
+  .meta{margin-top:1.4rem;text-align:center;color:var(--ink-soft);font-size:.72rem}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>enfarfega</h1>
-  <p class="tagline">The first Catalan VPN. We overload the path so nothing stands out.</p>
+  <header>
+    <h1>enfarfega</h1>
+    <span class="tagline">The first Catalan VPN</span>
+  </header>
 
-  <div class="conn">
+  <div class="card conn">
     <button id="connectBtn" onclick="toggle()">CONNECT</button>
     <div id="state">disconnected</div>
     <div id="msg"></div>
   </div>
 
-  <h2>Route</h2>
-  <ul class="hops" id="hops"><li><span>no config loaded</span></li></ul>
-  <p class="note">Route rule: entry or exit is ours. Fixed per connection; you don't pick — the client does, so there is nothing to weaken.</p>
+  <div class="card">
+    <h2>Route</h2>
+    <ul class="hops" id="hops"><li><span class="addr">no config loaded</span></li></ul>
+    <p class="note">Route rule: entry or exit is ours. Fixed per connection; you don't pick — the client does, so there is nothing to weaken.</p>
+  </div>
 
-  <h2>Privacy — always on</h2>
-  <ul class="settings" id="settings"></ul>
-  <p class="note">Not settings. Not negotiable. Not disableable: you are here for the maximum.</p>
+  <div class="card">
+    <h2>Privacy — always on</h2>
+    <ul class="settings" id="settings"></ul>
+    <p class="note">Not settings. Not negotiable. Not disableable: you are here for the maximum.</p>
+  </div>
 
   <div class="meta">AGPL-3.0 · no logs by architecture · SEV-SNP attested nodes</div>
 </div>
@@ -72,16 +113,17 @@
     if (st.hops && st.hops.length) {
       st.hops.forEach((h, i) => {
         const li = document.createElement('li');
-        const span = document.createElement('span');
-        span.textContent = h;
+        const addr = document.createElement('span');
+        addr.className = 'addr';
+        addr.textContent = h;
         const role = document.createElement('span');
         role.className = 'role';
         role.textContent = i === 0 ? 'entry' : (i === st.hops.length - 1 ? 'exit' : 'relay');
-        li.appendChild(span); li.appendChild(role);
+        li.appendChild(addr); li.appendChild(role);
         hopsEl.appendChild(li);
       });
     } else {
-      hopsEl.innerHTML = '<li><span>no config loaded</span></li>';
+      hopsEl.innerHTML = '<li><span class="addr">no config loaded</span></li>';
     }
     settingsEl.innerHTML = '';
     (st.settings || []).forEach(s => {
