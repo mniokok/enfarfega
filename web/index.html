@@ -25,8 +25,11 @@ overloaded with attested nodes until your connection is just one of many.</p>
 verify yourself. Distributed pool of our own nodes plus volunteer nodes; at
 least one of our own nodes per connection, breaking end-to-end correlation.</p>
 
-<p>Status: starting from scratch under this new name. Monorepo below is the
-current source (GUI client via Wails + CLI, server onion protocol, docs).</p>
+<p><strong>Status:</strong> the monorepo below is the current source: GUI
+client (Wails) + CLI, server onion protocol, design docs, and a
+super-minimal VM image (kernel + initramfs + node, no disk) verified
+end-to-end under qemu/KVM and ready for SEV/SEV-SNP attestation on the
+production host.</p>
 
 <h2>Download</h2>
 <ul>
