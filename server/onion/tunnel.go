@@ -12,14 +12,16 @@ import (
 // Tunnel cell types.
 //
 // TypeTunnelData (5): persistent tunnel payload.
-//   clear body: [dir:1] then AEAD-sealed [dir:1][pkt] with circuit key K.
-//   Middle nodes read the clear direction and forward; they never open K.
-//   Only the client and the exit hold K.
+//
+//	clear body: [dir:1] then AEAD-sealed [dir:1][pkt] with circuit key K.
+//	Middle nodes read the clear direction and forward; they never open K.
+//	Only the client and the exit hold K.
 //
 // TypeSetupTunnel (6): sent once at circuit start.
-//   body: [apiKeyLen:1][apiKey][K sealed for the exit].
-//   The entry reads the api key (accepted, not logged) and relays the sealed
-//   K downstream; middle nodes relay opaque; the exit opens K.
+//
+//	body: [apiKeyLen:1][apiKey][K sealed for the exit].
+//	The entry reads the api key (accepted, not logged) and relays the sealed
+//	K downstream; middle nodes relay opaque; the exit opens K.
 const (
 	TypeTunnelData  byte = 5
 	TypeSetupTunnel byte = 6

@@ -75,7 +75,7 @@ func BuildCircuitPayload(payload []byte, hops []Hop, apiKey string) (createBody,
 		return nil, nil, err
 	}
 	data := Cell{Type: TypeData, Body: body}
-	return create.Body[: 32+len(apiKey)], data.Body[:], nil
+	return create.Body[:32+len(apiKey)], data.Body[:], nil
 }
 
 // SendClientPayload builds the circuit for the given hops and sends it to

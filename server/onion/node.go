@@ -12,13 +12,13 @@ import (
 
 // NodeConfig configures one onion node.
 type NodeConfig struct {
-	ListenAddr string           // address to listen on (host:port)
-	NextAddr   string           // next hop address (host:port); "" for the exit
-	DHPriv     []byte           // 32-byte X25519 private key seed
-	CoverEvery time.Duration    // cover-traffic interval; 0 disables
-	OnDeliver  func([]byte)     // exit behavior: called with the final payload
-	OnCover    func()           // called for each discarded cover cell
-	Logger     *log.Logger      // optional
+	ListenAddr string        // address to listen on (host:port)
+	NextAddr   string        // next hop address (host:port); "" for the exit
+	DHPriv     []byte        // 32-byte X25519 private key seed
+	CoverEvery time.Duration // cover-traffic interval; 0 disables
+	OnDeliver  func([]byte)  // exit behavior: called with the final payload
+	OnCover    func()        // called for each discarded cover cell
+	Logger     *log.Logger   // optional
 }
 
 // RunNode serves until the context is cancelled.

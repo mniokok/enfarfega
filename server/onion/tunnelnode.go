@@ -9,13 +9,14 @@ import (
 
 // TunnelNodeConfig configures one tunnel node.
 type TunnelNodeConfig struct {
-	ListenAddr string        // address to listen on
-	NextAddr   string        // next hop address; "" = this node is the exit
-	ExitPub    []byte        // this node's static DH public key (exit opens K with it)
-	ExitPriv   []byte        // this node's static DH private key
-	ExitRouter ExitRouter    // exit only: forwards IP packets to the internet
-	Logger     *log.Logger   // optional
-	OnSetup    func(apiKey string) // called per circuit with the api key (no logs keep it that way)
+	ListenAddr     string                   // address to listen on
+	NextAddr       string                   // next hop address; "" = this node is the exit
+	ExitPub        []byte                   // this node's static DH public key (exit opens K with it)
+	ExitPriv       []byte                   // this node's static DH private key
+	ExitRouter     ExitRouter               // exit only: forwards IP packets to the internet
+	Logger         *log.Logger              // optional
+	OnSetup        func(apiKey string)      // called per circuit with the api key (no logs keep it that way)
+	PaymentChecker func(apiKey string) bool // optional: reject the circuit if the api key is not in service
 }
 
 // RunTunnelNode listens and relays tunnel circuits until the context is done.
@@ -24,6 +25,12 @@ func RunTunnelNode(ctx context.Context, cfg TunnelNodeConfig) error {
 	if err != nil {
 		return err
 	}
+	return RunTunnelNodeWithListener(ctx, l, cfg)
+}
+
+// RunTunnelNodeWithListener serves on an already-bound listener. Use it when
+// the caller needs the bound address before the server starts accepting.
+func RunTunnelNodeWithListener(ctx context.Context, l net.Listener, cfg TunnelNodeConfig) error {
 	if cfg.Logger != nil {
 		role := "relay"
 		if cfg.NextAddr == "" {
@@ -70,6 +77,11 @@ func handleTunnelConn(conn net.Conn, cfg TunnelNodeConfig) {
 	kBox := setup[1+apiKeyLen:]
 	if cfg.OnSetup != nil {
 		cfg.OnSetup(apiKey)
+	}
+	// Payment gate: reject the circuit if the api key is not in service. The
+	// entry sees this first; relays re-check defensively (same result).
+	if cfg.PaymentChecker != nil && !cfg.PaymentChecker(apiKey) {
+		return
 	}
 
 	if cfg.NextAddr == "" {

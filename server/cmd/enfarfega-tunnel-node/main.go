@@ -11,7 +11,9 @@ import (
 	"os/exec"
 	"os/signal"
 	"strings"
+	"time"
 
+	"github.com/mniokok/enfarfega/payments"
 	"github.com/mniokok/enfarfega/server/onion"
 )
 
@@ -23,6 +25,8 @@ func main() {
 	tunName := flag.String("tun", "enf-exit", "exit TUN interface name")
 	tunCIDR := flag.String("tun-cidr", "10.200.0.1/24", "exit TUN address")
 	tunSubnet := flag.String("tun-subnet", "10.100.0.0/24", "client tunnel subnet routed back to the exit TUN")
+	paymentsRPC := flag.String("payments-rpc", "", "Monero wallet daemon RPC URL; enables payment gating of circuits")
+	payConfirmations := flag.Int("pay-confirmations", 10, "confirmations required before a payment grants service")
 	flag.Parse()
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
@@ -64,6 +68,19 @@ func main() {
 			log.Printf("enfarfega-tunnel-node: route %s: %v (continuing)", *tunSubnet, err)
 		}
 		cfg.ExitRouter = router
+	}
+
+	if *paymentsRPC != "" {
+		ledger := payments.NewLedger(&payments.MoneroVerifier{
+			RPCURL:        *paymentsRPC,
+			Confirmations: *payConfirmations,
+		}, 5*time.Minute)
+		cfg.PaymentChecker = func(apiKey string) bool {
+			active, err := ledger.Active(ctx, apiKey)
+			return err == nil && active
+		}
+		log.Printf("enfarfega-tunnel-node: payment gating enabled (%s, %d confirmations)",
+			*paymentsRPC, *payConfirmations)
 	}
 
 	if err := onion.RunTunnelNode(ctx, cfg); err != nil {
