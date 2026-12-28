@@ -1,0 +1,16 @@
+{
+  "api_key": "your-api-key-here",
+  "operator_pub": "REPLACE_WITH_PINNED_OPERATOR_ED25519_PUBLIC_KEY_HEX",
+  "hops": 3,
+  "pool": {
+    "nodes": [
+      { "address": "203.0.113.10:9001", "dhpub": "0202020202020202020202020202020202020202020202020202020202020202", "country": "es", "weight": 1 },
+      { "address": "203.0.113.11:9002", "dhpub": "0303030303030303030303030303030303030303030303030303030303030303", "country": "nl", "weight": 1 },
+      { "address": "203.0.113.12:9003", "dhpub": "0404040404040404040404040404040404040404040404040404040404040404", "country": "is", "weight": 1 },
+      { "address": "203.0.113.13:9004", "dhpub": "0505050505050505050505050505050505050505050505050505050505050505", "country": "pt", "weight": 1 }
+    ],
+    "epoch": 1,
+    "operator_pub": "REPLACE_WITH_PINNED_OPERATOR_ED25519_PUBLIC_KEY_HEX",
+    "signature": "REPLACE_WITH_ED25519_SIGNATURE_OVER_CANONICAL_JSON_HEX"
+  }
+}

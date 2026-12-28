@@ -1,9 +1,12 @@
 # enfarfega Architecture
 
-Status: **design + working prototypes.** Server protocol and client verified
-end-to-end (including a 3-hop chain of super-minimal VMs under qemu/KVM);
-GUI + CLI in progress. This document records the architecture decisions,
-the reasoning behind them, and the honest limits.
+Status: **working MVP.** A real bidirectional VPN tunnel (persistent
+client-side circuit bridged to a local TUN, 3-hop chain verified end-to-end
+under qemu/KVM and over TCP), GUI + CLI wired to the real tunnel, signed node
+pool with client-side verification and path selection, SEV-SNP-compatible
+attestation (mock signature until SEV hardware), Monero payment gating, and
+constant-rate broadcast cover traffic. This document records the architecture
+decisions, the reasoning behind them, and the honest limits.
 
 Direction change (v2): enfarfega moved from "onion routing + mixnet inside a
 single machine" to **"Tor with guaranteed-trust nodes"**: a distributed pool
@@ -95,15 +98,19 @@ Scaling is horizontal first (more independent servers — distribution is the
 point), vertical second (more nodes per server). Recycling replaces nodes
 **one at a time** (§6.2), never dropping the pool below minimum.
 
-### 3.4 Pool list (signed consensus)
+### 3.4 Pool list (signed consensus) — implemented
 
-The operator publishes a **pool list**: every node's descriptor —
-fingerprint, class (ours/volunteer), capabilities, capacity, and its
-**attestation measurement** (hash of the golden image) — signed with the
-operator's permanent key. Clients fetch it, verify the signature against a
-**pinned operator key**, and verify each node's measurement at connection
-time (§4.2). The host never assigns circuits: it routes packets between
-nodes; the client chooses the path.
+The operator publishes a **pool list**: every node's address, X25519 public
+key, country and weight, plus the **epoch**, signed with the operator's
+Ed25519 key ([pool/](../pool/pool.go)). Clients fetch it, verify the
+signature against a **pinned operator key**, and select paths with
+`SelectPath` (weight-biased sampling without replacement, distinct nodes,
+prefers one node per country). The epoch supports key rotation: when nodes
+rotate their static keys the operator re-signs the list and bumps the epoch;
+clients re-fetch and verify the new epoch. The host never assigns circuits:
+it routes packets between nodes; the client chooses the path. The client
+config carries either a static path or the pool + pinned key
+(`client/config.example.json`, `client/config.pool.example.json`).
 
 ## 4. Onion routing
 
@@ -115,28 +122,49 @@ hop (X25519 + HKDF per hop, ephemeral per-circuit keys → forward secrecy).
 Each node learns only its own neighbours; the negotiation material is
 encrypted so no observer reads the mapping.
 
-### 4.2 Per-hop attestation
+### 4.2 Per-hop attestation — implemented (mock until SEV hardware)
 
 Before a connection is used, the client verifies each node on the path:
 
-1. The node presents its **SEV-SNP attestation report** (signed by the AMD
-   key chain, measurement = hash of guest image + config).
-2. The client compares the measurement against the **published golden-image
-   hash** (from the pool list / reproducible build).
-3. Mismatch → node rejected, path re-selected.
+1. The node presents its **attestation report** ([attest/](../attest/)):
+   a boot measurement compared against the expected baseline from the
+   reproducible build, and a signature.
+2. The client compares the measurement against the **published baseline**
+   (`vm/SHA256SUMS` from the reproducible build).
+3. Mismatch → node rejected; `pool.Attested` filters the path selection to
+   attested nodes only, so every hop is attested.
+
+On real hardware the signature comes from the AMD SEV-SNP processor root key
+(PSP) and the verifier walks the AMD certificate chain; for the MVP (no SEV
+VPS yet) the report is a mock signed with Ed25519. The `Report` structure
+mirrors what a real SEV-SNP report carries, so **the verifier does not change
+when real hardware arrives — only the signature source does**.
 
 This applies to volunteer nodes exactly as to ours: attestation is how a
 stranger becomes trustworthy. A substituted or tampered node produces a
 different measurement and is caught (§10).
 
-### 4.3 Cells and circuit (prototype, implemented)
+### 4.3 Cells, circuits and the real tunnel — implemented
 
 - **Fixed 512-byte cells** (Tor-like): size reveals nothing.
-- Per-hop AEAD onion layers; the client wraps the payload, each node peels
-  one layer and forwards (active hops, not passive broadcast).
-- Per-circuit DH keys (X25519 + HKDF), rotated; old keys dead.
-- `api_key` in the CREATE cell: billing identifier, **accepted-not-logged**.
-- Constant-rate **cover traffic** between nodes.
+- **Prototype circuit** (one-shot payload): per-hop AEAD onion layers; the
+  client wraps the payload, each node peels one layer and forwards.
+- **Real tunnel** ([server/onion/tunnel.go](../server/onion/tunnel.go)): a
+  persistent bidirectional circuit. The client generates a random per-tunnel
+  circuit key **K** (32 bytes) and seals it for the exit with
+  `DeriveKey(exitPub, "enfarfega-tunnel-v1")`; the SETUP cell carries the api
+  key and the sealed K. Middle nodes relay bytes blindly (by connection
+  direction); only the client and the exit hold K. A fresh tunnel per session
+  means a fresh K — forward secrecy across sessions.
+- **TUN bridge** ([server/onion/tun.go](../server/onion/tun.go)): the client
+  circuit is bridged to a local TUN device, so ordinary IP traffic flows
+  through the 3-hop chain. Verified end-to-end: a client in a netns pings
+  8.8.8.8 through the circuit to the exit and back, 0% loss.
+- `api_key` in the SETUP cell: billing identifier, **accepted-not-logged**.
+  Known limitation: it is cleartext in SETUP, visible to all nodes (not
+  logged); future improvement: the entry strips it.
+- Constant-rate **cover traffic** between nodes (§5).
+- GUI and CLI drive the real tunnel (`client/app.go` Connect/Disconnect).
 - Status: implemented in [server/onion](../server/onion), tests green,
   verified end-to-end including a 3-VM qemu chain.
 
@@ -155,7 +183,7 @@ Honest limit: "impossible" applies to the *readable* correlation. Metadata
 uninformative, and distribution means no single observer holds the whole
 path.
 
-## 5. Traffic shaping: fixed-size cells + constant rate (DAITA-equivalent)
+## 5. Traffic shaping: fixed-size cells + constant rate + broadcast (DAITA-equivalent)
 
 Observers see cells flowing between nodes. To make that meaningless:
 
@@ -163,6 +191,12 @@ Observers see cells flowing between nodes. To make that meaningless:
   of real traffic.
 - **Constant rate (cover traffic)**: nodes emit cells at a steady rate even
   with no real traffic. No bursts → no timing inference.
+- **Broadcast** ([server/onion/broadcast.go](../server/onion/broadcast.go)):
+  each node sends constant-rate cover traffic to **every peer in the pool**,
+  not just its next hop. Every inter-node link carries uniform traffic no
+  matter which role the nodes play, so an observer cannot tell which node is
+  the exit from volume or timing — cover and real cells are
+  indistinguishable.
 - **Pattern distortion** (DAITA-style shaping of payload patterns) is a
   planned addition, not yet implemented.
 
@@ -225,9 +259,17 @@ devices are talking** (Tailscale-like, pair-anonymous):
 Limits (honest): the server knows *who is connected* (not *who talks to
 whom*); timing/volume metadata remains, partially broken by cover traffic.
 
-## 8. Payments
+## 8. Payments — implemented (Monero)
 
-Crypto only: **Monero / BTC / Lightning**. No account, no email, no name.
+Crypto only: **Monero** (BTC / Lightning later). No account, no email, no
+name ([payments/](../payments/payments.go)). The client pays referencing its
+billing key (`api_key`); the server verifies the payment on-chain via the
+Monero wallet daemon JSON-RPC (`MoneroVerifier`, matching the payment id to
+the billing key) and grants service until a deadline. A `Ledger` caches
+verifier results with a TTL so repeated tunnel setups do not hammer the
+daemon. Tunnel nodes gate circuits with `PaymentChecker`: a circuit whose api
+key is not in service is rejected.
+
 Jurisdiction choice matters for legally gray activity: prefer jurisdictions
 outside the 5/9/14 Eyes alliances.
 
@@ -316,5 +358,10 @@ it cannot read or write guest memory.
 - Whether a recycled node may reuse its predecessor's identity key for a
   grace period or must always be brand-new (§6.2).
 - DAITA-style pattern distortion: design and benchmark (§5).
-- GUI: non-negotiable max-privacy posture (implemented); persistent tunnel
-  UX comes with M3.
+- ~~GUI: non-negotiable max-privacy posture (implemented); persistent tunnel
+  UX comes with M3~~ — **done:** the GUI drives the real persistent tunnel
+  (Connect/Disconnect in [client/app.go](../client/app.go)); the client
+  consumes the signed pool with verification and path selection.
+- Remaining M3 work: real SEV-SNP attestation on hardware (verifier is
+  ready; only the signature source changes), BTC/Lightning payments, and
+  volunteer onboarding.
