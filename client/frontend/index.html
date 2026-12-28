@@ -114,6 +114,9 @@
   }
 
   refresh();
+  // Poll so the status flips automatically when the tunnel drops in the
+  // background (no user action needed to see the truth).
+  setInterval(refresh, 2000);
 </script>
 </body>
 </html>
