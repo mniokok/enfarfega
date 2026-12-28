@@ -1,0 +1,8 @@
+# real client config with server IPs — not committed
+config.json
+
+# built binaries
+/enfarfega
+/enfarfega-cli
+/enfarfega-node
+/enfarfega-send
