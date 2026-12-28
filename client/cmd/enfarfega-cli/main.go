@@ -22,11 +22,15 @@ func main() {
 	if err != nil {
 		log.Fatalf("enfarfega-cli: %v", err)
 	}
-	hops, err := cfg.Hops()
+	hopCfgs, err := cfg.SelectPath()
 	if err != nil {
 		log.Fatalf("enfarfega-cli: %v", err)
 	}
-	entry := cfg.Path[0].Address
+	hops, err := config.Hops(hopCfgs)
+	if err != nil {
+		log.Fatalf("enfarfega-cli: %v", err)
+	}
+	entry := hopCfgs[0].Address
 	if err := onion.SendClientPayload(entry, []byte(*payload), hops, cfg.APIKey); err != nil {
 		log.Fatalf("enfarfega-cli: %v", err)
 	}

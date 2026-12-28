@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"sync"
@@ -30,6 +31,7 @@ type App struct {
 	msg    string // last status message (error or info)
 	cancel context.CancelFunc
 	tunnel *onion.TunnelClient
+	hops   []string // hop addresses of the current selection (for display)
 }
 
 // NewApp creates the app.
@@ -69,15 +71,8 @@ var fixedSettings = []string{
 // GetState returns the current GUI state.
 func (a *App) GetState() State {
 	a.mu.Lock()
-	st := State{Status: a.status, Message: a.msg, Settings: fixedSettings}
-	a.mu.Unlock()
-	if cfg, err := config.Load(configPath()); err == nil && len(cfg.Path) > 0 {
-		st.Entry = cfg.Path[0].Address
-		for _, h := range cfg.Path {
-			st.Hops = append(st.Hops, h.Address)
-		}
-	}
-	return st
+	defer a.mu.Unlock()
+	return a.stateLocked()
 }
 
 // Connect brings up the real VPN tunnel: it dials the entry node, performs the
@@ -99,15 +94,21 @@ func (a *App) Connect() (State, error) {
 		a.msg = err.Error()
 		return a.stateLocked(), err
 	}
-	if len(cfg.Path) == 0 {
+	hops, err := cfg.SelectPath()
+	if err != nil {
+		a.status = "disconnected"
+		a.msg = err.Error()
+		return a.stateLocked(), err
+	}
+	if len(hops) == 0 {
 		err := errors.New("enfarfega: config path is empty")
 		a.status = "disconnected"
 		a.msg = err.Error()
 		return a.stateLocked(), err
 	}
 
-	entry := cfg.Path[0].Address
-	exitPub, err := hex.DecodeString(cfg.Path[len(cfg.Path)-1].DHPub)
+	entry := hops[0].Address
+	exitPub, err := hex.DecodeString(hops[len(hops)-1].DHPub)
 	if err != nil {
 		a.status = "disconnected"
 		a.msg = "bad exit dhpub: " + err.Error()
@@ -140,6 +141,10 @@ func (a *App) Connect() (State, error) {
 	ctx, cancel := context.WithCancel(a.ctx)
 	a.cancel = cancel
 	a.tunnel = tun
+	a.hops = make([]string, len(hops))
+	for i, h := range hops {
+		a.hops[i] = h.Address
+	}
 	a.status = "connected"
 	a.msg = "tunnel up via " + entry
 	if drErr != nil {
@@ -184,10 +189,19 @@ func (a *App) Disconnect() State {
 
 func (a *App) stateLocked() State {
 	st := State{Status: a.status, Message: a.msg, Settings: fixedSettings}
-	if cfg, err := config.Load(configPath()); err == nil && len(cfg.Path) > 0 {
-		st.Entry = cfg.Path[0].Address
-		for _, h := range cfg.Path {
-			st.Hops = append(st.Hops, h.Address)
+	if len(a.hops) > 0 {
+		st.Entry = a.hops[0]
+		st.Hops = a.hops
+		return st
+	}
+	if cfg, err := config.Load(configPath()); err == nil {
+		if cfg.UsePool() {
+			st.Entry = fmt.Sprintf("pool: %d nodes (epoch %d)", len(cfg.Pool.Nodes), cfg.Pool.Epoch)
+		} else if len(cfg.Path) > 0 {
+			st.Entry = cfg.Path[0].Address
+			for _, h := range cfg.Path {
+				st.Hops = append(st.Hops, h.Address)
+			}
 		}
 	}
 	return st
