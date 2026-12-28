@@ -49,23 +49,10 @@ func configPath() string {
 
 // State is the GUI snapshot.
 type State struct {
-	Status   string   `json:"status"`
-	Entry    string   `json:"entry"`
-	Hops     []string `json:"hops"`
-	Settings []string `json:"settings"`
-	Message  string   `json:"message"`
-}
-
-// fixedSettings is the privacy posture: always on, never negotiable.
-// Users choose enfarfega because they want maximum privacy — there is
-// nothing to turn off and nothing to tune.
-var fixedSettings = []string{
-	"No logs by architecture",
-	"Cover traffic always on",
-	"SEV-SNP attestation required",
-	"Route rule: entry or exit is ours",
-	"Reproducible, verifiable images",
-	"Crypto payments — no accounts, no email",
+	Status  string   `json:"status"`
+	Entry   string   `json:"entry"`
+	Hops    []string `json:"hops"`
+	Message string   `json:"message"`
 }
 
 // GetState returns the current GUI state.
@@ -188,7 +175,7 @@ func (a *App) Disconnect() State {
 }
 
 func (a *App) stateLocked() State {
-	st := State{Status: a.status, Message: a.msg, Settings: fixedSettings}
+	st := State{Status: a.status, Message: a.msg}
 	if len(a.hops) > 0 {
 		st.Entry = a.hops[0]
 		st.Hops = a.hops

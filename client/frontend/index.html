@@ -4,69 +4,44 @@
 <meta charset="utf-8">
 <title>enfarfega</title>
 <style>
-  /* Palette: crema catalana (cream + custard), lotus cream (caramel),
-     donut glaze (soft tan). Sweet and warm — never candy-neon. */
+  /* Minimal terminal aesthetic on a warm dark base (roasted caramel,
+     custard as the only accent). No panels the user already knows. */
   :root{
-    --bg:#fbf6ee;
-    --card:#fffdf8;
-    --ink:#4a3520;
-    --ink-soft:#9a8266;
-    --line:#ecdcc5;
+    --bg:#171310;
+    --ink:#ece4d4;
+    --dim:#9c8d76;
+    --line:#2e2820;
     --custard:#e8b54d;
-    --custard-soft:#f7e7c4;
-    --lotus:#b07a3e;
-    --shadow:0 12px 32px rgba(122,84,42,.10);
   }
   *{box-sizing:border-box;margin:0;padding:0}
-  html,body{height:100%}
-  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-       background:var(--bg);color:var(--ink);
-       display:flex;justify-content:center;align-items:flex-start;
-       padding:2.2rem 1.2rem}
-  .wrap{width:100%;max-width:430px}
+  body{background:var(--bg);color:var(--ink);
+       font-family:ui-monospace,"JetBrains Mono",SFMono-Regular,Menlo,Consolas,monospace;
+       font-size:14px;display:flex;justify-content:center;padding:2rem 1.2rem}
+  .wrap{width:100%;max-width:440px}
 
-  header{display:flex;align-items:baseline;gap:.7rem;margin-bottom:1.4rem}
-  header h1{font-size:1.35rem;font-weight:700;letter-spacing:-.01em}
-  header .tagline{font-size:.8rem;color:var(--ink-soft)}
+  header{display:flex;align-items:baseline;gap:.8rem;margin-bottom:1.4rem}
+  h1{font-size:1.05rem;font-weight:700}
+  .tagline{font-size:.72rem;color:var(--dim)}
 
-  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;
-        box-shadow:var(--shadow);padding:1.4rem 1.5rem;margin-bottom:1.1rem}
-  .card h2{font-size:.72rem;font-weight:600;text-transform:uppercase;
-           letter-spacing:.09em;color:var(--ink-soft);margin-bottom:.9rem}
+  .conn{display:flex;flex-direction:column;align-items:center;padding:1.2rem 0 1.6rem}
+  #connectBtn{width:150px;height:150px;border-radius:50%;
+    border:1px solid var(--dim);background:transparent;color:var(--ink);
+    font:inherit;font-size:.85rem;letter-spacing:.08em;cursor:pointer;transition:all .15s}
+  #connectBtn:hover{border-color:var(--custard);color:var(--custard)}
+  #connectBtn.on{border-color:var(--custard);color:var(--custard)}
+  #connectBtn.busy{opacity:.5;cursor:wait}
+  #state{margin-top:.9rem;font-size:.8rem;color:var(--dim)}
+  #state.ok{color:var(--custard)}
+  #msg{margin-top:.3rem;font-size:.72rem;color:var(--dim);min-height:1em;text-align:center;max-width:360px}
 
-  /* Connection */
-  .conn{display:flex;flex-direction:column;align-items:center;padding:.6rem 0 .2rem}
-  #connectBtn{width:172px;height:172px;border-radius:50%;
-    border:3px solid var(--lotus);background:var(--card);color:var(--ink);
-    font-family:inherit;font-size:.95rem;font-weight:600;letter-spacing:.05em;
-    cursor:pointer;transition:all .18s ease}
-  #connectBtn:hover{background:var(--custard-soft)}
-  #connectBtn.on{background:var(--custard);border-color:var(--custard);
-    color:#5b431f;box-shadow:0 0 0 10px var(--custard-soft)}
-  #connectBtn.busy{opacity:.55;cursor:wait}
-  #state{margin-top:1rem;font-size:.9rem;font-weight:600;color:var(--ink-soft)}
-  #state.ok{color:var(--lotus)}
-  #msg{margin-top:.35rem;font-size:.78rem;color:var(--ink-soft);
-       min-height:1em;text-align:center;max-width:340px}
-
-  /* Route */
+  section{border-top:1px solid var(--line);padding:1rem 0}
+  h2{font-size:.7rem;font-weight:600;text-transform:uppercase;letter-spacing:.1em;
+     color:var(--dim);margin-bottom:.7rem}
   .hops{list-style:none}
-  .hops li{display:flex;justify-content:space-between;align-items:center;
-           padding:.55rem 0;border-bottom:1px solid var(--line);font-size:.85rem}
-  .hops li:last-child{border-bottom:none}
-  .hops .addr{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.8rem}
-  .hops .role{background:var(--custard-soft);color:var(--lotus);border-radius:999px;
-              padding:.14rem .65rem;font-size:.7rem;font-weight:600}
-  .note{font-size:.74rem;color:var(--ink-soft);margin-top:.8rem;line-height:1.45}
+  .hops li{display:flex;justify-content:space-between;gap:1rem;padding:.4rem 0;font-size:.78rem}
+  .hops .role{color:var(--dim)}
 
-  /* Privacy */
-  .settings{list-style:none}
-  .settings li{display:flex;align-items:center;gap:.6rem;padding:.42rem 0;font-size:.85rem}
-  .settings li::before{content:"✓";flex:none;width:1.15rem;height:1.15rem;border-radius:50%;
-    background:var(--custard-soft);color:var(--lotus);font-size:.7rem;font-weight:700;
-    display:flex;align-items:center;justify-content:center}
-
-  .meta{margin-top:1.4rem;text-align:center;color:var(--ink-soft);font-size:.72rem}
+  .meta{padding-top:1.2rem;color:var(--dim);font-size:.7rem}
 </style>
 </head>
 <body>
@@ -76,23 +51,16 @@
     <span class="tagline">The first Catalan VPN</span>
   </header>
 
-  <div class="card conn">
+  <div class="conn">
     <button id="connectBtn" onclick="toggle()">CONNECT</button>
     <div id="state">disconnected</div>
     <div id="msg"></div>
   </div>
 
-  <div class="card">
+  <section>
     <h2>Route</h2>
-    <ul class="hops" id="hops"><li><span class="addr">no config loaded</span></li></ul>
-    <p class="note">Route rule: entry or exit is ours. Fixed per connection; you don't pick — the client does, so there is nothing to weaken.</p>
-  </div>
-
-  <div class="card">
-    <h2>Privacy — always on</h2>
-    <ul class="settings" id="settings"></ul>
-    <p class="note">Not settings. Not negotiable. Not disableable: you are here for the maximum.</p>
-  </div>
+    <ul class="hops" id="hops"><li><span>no config loaded</span></li></ul>
+  </section>
 
   <div class="meta">AGPL-3.0 · no logs by architecture · SEV-SNP attested nodes</div>
 </div>
@@ -102,7 +70,6 @@
   const stateEl = document.getElementById('state');
   const msgEl = document.getElementById('msg');
   const hopsEl = document.getElementById('hops');
-  const settingsEl = document.getElementById('settings');
 
   function render(st) {
     stateEl.textContent = st.status;
@@ -114,7 +81,6 @@
       st.hops.forEach((h, i) => {
         const li = document.createElement('li');
         const addr = document.createElement('span');
-        addr.className = 'addr';
         addr.textContent = h;
         const role = document.createElement('span');
         role.className = 'role';
@@ -123,14 +89,8 @@
         hopsEl.appendChild(li);
       });
     } else {
-      hopsEl.innerHTML = '<li><span class="addr">no config loaded</span></li>';
+      hopsEl.innerHTML = '<li><span>no config loaded</span></li>';
     }
-    settingsEl.innerHTML = '';
-    (st.settings || []).forEach(s => {
-      const li = document.createElement('li');
-      li.textContent = s;
-      settingsEl.appendChild(li);
-    });
   }
 
   async function refresh() {
@@ -156,8 +116,6 @@
   }
 
   refresh();
-  // Poll so the status flips automatically when the tunnel drops in the
-  // background (no user action needed to see the truth).
   setInterval(refresh, 2000);
 </script>
 </body>
