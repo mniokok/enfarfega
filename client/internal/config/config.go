@@ -2,11 +2,13 @@
 package config
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/mniokok/enfarfega/pool"
 	"github.com/mniokok/enfarfega/server/onion"
@@ -25,12 +27,18 @@ type HopConfig struct {
 //     OperatorPub and verifies the pool signature on load; SelectPath then
 //     picks the hops. Key rotation: the operator re-signs the list with a
 //     bumped epoch and clients re-fetch the config.
+//
+// ExpectedMeasurement, when set, restricts path selection to nodes whose
+// attestation measurement matches it (the golden-image baseline from the
+// reproducible build): per-hop attestation at connect time.
 type Config struct {
 	APIKey      string         `json:"api_key"`
 	Path        []HopConfig    `json:"path,omitempty"`
 	Pool        *pool.PoolList `json:"pool,omitempty"`
 	OperatorPub string         `json:"operator_pub,omitempty"` // pinned operator key (hex)
 	Hops        int            `json:"hops,omitempty"`         // desired path length (0 = pool.DefaultHops)
+
+	ExpectedMeasurement string `json:"expected_measurement,omitempty"` // required measurement baseline (hex)
 }
 
 // Load reads and validates the config at path. When a pool is present its
@@ -78,6 +86,11 @@ func (c *Config) PoolEpoch() int {
 // SelectPath picks the path to use. In pool mode it runs pool.SelectPath
 // (weight-biased, distinct nodes, country diversity) against crypto/rand and
 // returns the chosen hops; in static mode it returns the configured path.
+//
+// When ExpectedMeasurement is set, only nodes whose attestation measurement
+// matches it are selectable (per-hop attestation at connect time). If too
+// few nodes match, SelectPath fails rather than silently using an unattested
+// hop.
 func (c *Config) SelectPath() ([]HopConfig, error) {
 	if !c.UsePool() {
 		out := make([]HopConfig, len(c.Path))
@@ -88,7 +101,17 @@ func (c *Config) SelectPath() ([]HopConfig, error) {
 	if hops <= 0 {
 		hops = pool.DefaultHops
 	}
-	nodes, err := pool.SelectPath(c.Pool.Nodes, hops, rand.Reader)
+	nodes := c.Pool.Nodes
+	if c.ExpectedMeasurement != "" {
+		nodes = pool.Attested(nodes, func(address string) bool {
+			n := c.findNode(address)
+			return n != nil && measurementMatches(n.Measurement, c.ExpectedMeasurement)
+		})
+		if len(nodes) < hops {
+			return nil, fmt.Errorf("enfarfega: %d attested nodes < %d hops (measurement %s)", len(nodes), hops, c.ExpectedMeasurement)
+		}
+	}
+	nodes, err := pool.SelectPath(nodes, hops, rand.Reader)
 	if err != nil {
 		return nil, fmt.Errorf("enfarfega: select path: %w", err)
 	}
@@ -97,6 +120,29 @@ func (c *Config) SelectPath() ([]HopConfig, error) {
 		out[i] = HopConfig{Address: n.Address, DHPub: n.DHPub}
 	}
 	return out, nil
+}
+
+// findNode returns the pool node with the given address, or nil.
+func (c *Config) findNode(address string) *pool.Node {
+	if c.Pool == nil {
+		return nil
+	}
+	for i := range c.Pool.Nodes {
+		if c.Pool.Nodes[i].Address == address {
+			return &c.Pool.Nodes[i]
+		}
+	}
+	return nil
+}
+
+// measurementMatches compares two hex measurement strings case-insensitively.
+func measurementMatches(a, b string) bool {
+	ab, errA := hex.DecodeString(strings.ToLower(a))
+	bb, errB := hex.DecodeString(strings.ToLower(b))
+	if errA != nil || errB != nil || len(ab) == 0 || len(bb) == 0 {
+		return false
+	}
+	return bytes.Equal(ab, bb)
 }
 
 // OnionHops converts the config path into onion hops (entry first).

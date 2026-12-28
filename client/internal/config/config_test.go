@@ -182,3 +182,69 @@ func TestEpochRotation(t *testing.T) {
 		t.Fatalf("hops = %d, want 3", len(hops))
 	}
 }
+
+func TestSelectPathMeasurementFilter(t *testing.T) {
+	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
+	good := hex.EncodeToString(bytes.Repeat([]byte{0xaa}, 32))
+	bad := hex.EncodeToString(bytes.Repeat([]byte{0xbb}, 32))
+	nodes := []pool.Node{
+		{Address: "g1:9201", DHPub: hex.EncodeToString(bytes.Repeat([]byte{1}, 32)), Country: "es", Weight: 1, Measurement: good},
+		{Address: "g2:9201", DHPub: hex.EncodeToString(bytes.Repeat([]byte{2}, 32)), Country: "nl", Weight: 1, Measurement: good},
+		{Address: "g3:9201", DHPub: hex.EncodeToString(bytes.Repeat([]byte{3}, 32)), Country: "is", Weight: 1, Measurement: good},
+		{Address: "b1:9201", DHPub: hex.EncodeToString(bytes.Repeat([]byte{4}, 32)), Country: "de", Weight: 1, Measurement: bad},
+	}
+	list, err := pool.Sign(nodes, 1, priv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := writeConfig(t, Config{
+		APIKey:              "k",
+		Pool:                list,
+		OperatorPub:         hex.EncodeToString(pub),
+		ExpectedMeasurement: good,
+	})
+	cfg, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hops, err := cfg.SelectPath()
+	if err != nil {
+		t.Fatalf("SelectPath: %v", err)
+	}
+	if len(hops) != 3 {
+		t.Fatalf("hops = %d, want 3", len(hops))
+	}
+	for _, h := range hops {
+		if h.Address == "b1:9201" {
+			t.Fatal("unattested node b1 selected")
+		}
+	}
+}
+
+func TestSelectPathMeasurementTooFew(t *testing.T) {
+	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
+	good := hex.EncodeToString(bytes.Repeat([]byte{0xaa}, 32))
+	bad := hex.EncodeToString(bytes.Repeat([]byte{0xbb}, 32))
+	nodes := []pool.Node{
+		{Address: "g1:9201", DHPub: hex.EncodeToString(bytes.Repeat([]byte{1}, 32)), Country: "es", Weight: 1, Measurement: good},
+		{Address: "b1:9201", DHPub: hex.EncodeToString(bytes.Repeat([]byte{2}, 32)), Country: "nl", Weight: 1, Measurement: bad},
+		{Address: "b2:9201", DHPub: hex.EncodeToString(bytes.Repeat([]byte{3}, 32)), Country: "is", Weight: 1, Measurement: bad},
+	}
+	list, err := pool.Sign(nodes, 1, priv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := writeConfig(t, Config{
+		APIKey:              "k",
+		Pool:                list,
+		OperatorPub:         hex.EncodeToString(pub),
+		ExpectedMeasurement: good,
+	})
+	cfg, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cfg.SelectPath(); err == nil {
+		t.Fatal("expected error when too few nodes match the measurement")
+	}
+}
