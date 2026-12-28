@@ -24,6 +24,7 @@ Nothing stands out, so nothing can be correlated.
 | `docs/` | architecture and design documents |
 | `server/` | onion routing protocol (`server/onion`, Go) and node binaries (`enfarfega-node`, `enfarfega-send`) |
 | `client/` | GUI client (Wails: `client/main.go`) + CLI (`client/cmd/enfarfega-cli`) |
+| `vm/` | super-minimal node VM image (kernel + initramfs + daemon, no disk); SEV-ready, verified under qemu/KVM |
 | `web/` | self-hosted site (clearnet + Tor onion mirror) |
 
 Single Go module: `github.com/mniokok/enfarfega`.
@@ -46,9 +47,12 @@ enfarfega-cli -config config.json -payload "hello"
 
 ## Status
 
-Design phase + prototypes. The architecture is being realigned from
-"single machine + mixnet" to "distributed pool of attested nodes + routing
-rule" (see `docs/ARCHITECTURE.md`).
+Architecture realigned (v2): "distributed pool of attested nodes + routing
+rule" instead of "single machine + mixnet" (see `docs/ARCHITECTURE.md` and
+`docs/decisions/0001-transport.md`). Server protocol verified end-to-end,
+including a 3-hop chain of super-minimal VMs under qemu/KVM (`vm/`). GUI
+(Mullvad-style, non-negotiable max-privacy posture) and CLI in progress.
+Next: M3 — periodic key rotation + pool list + routing-rule selection.
 
 ## License
 
