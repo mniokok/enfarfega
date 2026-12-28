@@ -25,6 +25,7 @@ Nothing stands out, so nothing can be correlated.
 | `server/` | onion routing protocol (`server/onion`, Go), real VPN tunnel, and node binaries (`enfarfega-node`, `enfarfega-send`, `enfarfega-tunnel-node`, `enfarfega-tunnel-client`) |
 | `client/` | GUI client (Wails: `client/main.go`) + CLI (`client/cmd/enfarfega-cli`); both drive the real tunnel |
 | `pool/` | signed node pool (Ed25519) + path selection (routing rule) |
+| `cmd/` | operator tools: `enfarfega-pool-sign` signs the node pool list |
 | `attest/` | SEV-SNP-compatible node attestation (mock signature until SEV hardware) |
 | `payments/` | Monero payment verification + ledger (no accounts, no email) |
 | `vm/` | super-minimal node VM image (kernel + initramfs + daemon, no disk); SEV-ready, verified under qemu/KVM |

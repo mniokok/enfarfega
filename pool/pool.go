@@ -28,10 +28,11 @@ const (
 
 // Node is one node in the enfarfega pool.
 type Node struct {
-	Address string `json:"address"` // host:port of the node
-	DHPub   string `json:"dhpub"`   // hex-encoded 32-byte X25519 static public key
-	Country string `json:"country"` // ISO 3166-1 alpha-2 code, for diversity
-	Weight  int    `json:"weight"`  // selection weight (capacity / reputation)
+	Address     string `json:"address"`               // host:port of the node
+	DHPub       string `json:"dhpub"`                 // hex-encoded 32-byte X25519 static public key
+	Country     string `json:"country"`               // ISO 3166-1 alpha-2 code, for diversity
+	Weight      int    `json:"weight"`                // selection weight (capacity / reputation)
+	Measurement string `json:"measurement,omitempty"` // attestation measurement baseline (hex); "" = not attested yet
 }
 
 // PoolList is the signed list of nodes. Signature is an Ed25519 signature over

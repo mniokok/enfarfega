@@ -84,6 +84,21 @@ func TestVerifyTamperedEpoch(t *testing.T) {
 	}
 }
 
+func TestVerifyTamperedMeasurement(t *testing.T) {
+	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
+	nodes := testNodes()
+	nodes[0].Measurement = hex.EncodeToString(rep(0xaa, 32))
+	list, err := Sign(nodes, 1, priv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Tamper with the measurement baseline after signing.
+	list.Nodes[0].Measurement = hex.EncodeToString(rep(0xbb, 32))
+	if err := list.Verify(pub); err == nil {
+		t.Fatal("Verify accepted tampered measurement")
+	}
+}
+
 func TestSelectPathDistinctAndLength(t *testing.T) {
 	nodes := testNodes()
 	for _, hops := range []int{MinHops, DefaultHops, MaxHops} {
