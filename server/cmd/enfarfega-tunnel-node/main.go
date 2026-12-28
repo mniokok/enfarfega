@@ -27,6 +27,8 @@ func main() {
 	tunSubnet := flag.String("tun-subnet", "10.100.0.0/24", "client tunnel subnet routed back to the exit TUN")
 	paymentsRPC := flag.String("payments-rpc", "", "Monero wallet daemon RPC URL; enables payment gating of circuits")
 	payConfirmations := flag.Int("pay-confirmations", 10, "confirmations required before a payment grants service")
+	broadcast := flag.String("broadcast", "", "comma-separated peer addresses to send constant-rate cover traffic to (hides which node is the exit)")
+	broadcastEvery := flag.Duration("broadcast-every", time.Second, "rate of broadcast cover traffic")
 	flag.Parse()
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
@@ -81,6 +83,18 @@ func main() {
 		}
 		log.Printf("enfarfega-tunnel-node: payment gating enabled (%s, %d confirmations)",
 			*paymentsRPC, *payConfirmations)
+	}
+
+	if *broadcast != "" {
+		var peers []string
+		for _, p := range strings.Split(*broadcast, ",") {
+			if p = strings.TrimSpace(p); p != "" {
+				peers = append(peers, p)
+			}
+		}
+		cfg.BroadcastPeers = peers
+		cfg.BroadcastEvery = *broadcastEvery
+		log.Printf("enfarfega-tunnel-node: broadcast cover to %d peers every %s", len(peers), *broadcastEvery)
 	}
 
 	if err := onion.RunTunnelNode(ctx, cfg); err != nil {

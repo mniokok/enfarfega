@@ -5,6 +5,7 @@ import (
 	"io"
 	"log"
 	"net"
+	"time"
 )
 
 // TunnelNodeConfig configures one tunnel node.
@@ -17,6 +18,13 @@ type TunnelNodeConfig struct {
 	Logger         *log.Logger              // optional
 	OnSetup        func(apiKey string)      // called per circuit with the api key (no logs keep it that way)
 	PaymentChecker func(apiKey string) bool // optional: reject the circuit if the api key is not in service
+
+	// BroadcastPeers lists other pool nodes to send constant-rate cover
+	// traffic to. With this set, every inter-node link carries uniform
+	// traffic and an observer cannot identify the exit from volume or
+	// timing. BroadcastEvery is the rate; default 1s when unset.
+	BroadcastPeers []string
+	BroadcastEvery time.Duration
 }
 
 // RunTunnelNode listens and relays tunnel circuits until the context is done.
@@ -42,6 +50,15 @@ func RunTunnelNodeWithListener(ctx context.Context, l net.Listener, cfg TunnelNo
 		<-ctx.Done()
 		l.Close()
 	}()
+	// Broadcast shaping: constant-size, constant-rate cover traffic to every
+	// peer so the exit cannot be identified from traffic patterns.
+	if len(cfg.BroadcastPeers) > 0 {
+		every := cfg.BroadcastEvery
+		if every <= 0 {
+			every = time.Second
+		}
+		go BroadcastCover(ctx, cfg.BroadcastPeers, every)
+	}
 	for {
 		conn, err := l.Accept()
 		if err != nil {
